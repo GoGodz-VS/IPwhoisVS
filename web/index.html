@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,25 +7,31 @@
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="Определение IP-адреса, геолокации и провайдера">
-<title>Мой IP — адрес и геолокация</title>
+<meta name="description" content="IP address, geolocation and ASN lookup">
+<title>My IP — address and geolocation</title>
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 
 <header class="top">
-  <div class="brand">IP<span class="dim">·инфо</span></div>
-  <span class="badge" title="Сервис не индексируется и не собирает статистику">приватно · noindex</span>
+  <div class="brand">IP<span class="dim">·info</span></div>
+  <div class="header-right">
+    <nav class="lang" aria-label="Language">
+      <button type="button" class="lang-btn" data-lang="en">EN</button>
+      <button type="button" class="lang-btn" data-lang="ru">RU</button>
+    </nav>
+    <span class="badge" data-i18n="badge">private · noindex</span>
+  </div>
 </header>
 
 <main>
   <!-- Главный блок: IP крупно -->
   <section class="hero">
-    <div class="label">Ваш IP-адрес (как его видит сервер)</div>
+    <div class="label" data-i18n="hero_label">Your IP address (as the server sees it)</div>
     <div class="ip-row">
       <h1 id="ip" class="ip" aria-live="polite">…</h1>
-      <button id="copy" class="btn" type="button">Копировать</button>
+      <button id="copy" class="btn" type="button" data-i18n="copy">Copy</button>
     </div>
     <div class="chips">
       <span id="ip-type" class="chip"></span>
@@ -39,50 +45,50 @@
 
   <section class="grid">
     <article class="card">
-      <h2>Геолокация</h2>
+      <h2 data-i18n="card_geo">Geolocation</h2>
       <dl id="geo" class="kv"></dl>
     </article>
 
     <article class="card">
-      <h2>Сеть и провайдер</h2>
+      <h2 data-i18n="card_net">Network and provider</h2>
       <dl id="net" class="kv"></dl>
-      <!-- Диапазоны AS: контейнер заполняет app.js (сворачивается, если сетей > 5) -->
+      <!-- Диапазоны AS: первые 5 + ссылка на полную страницу /asn/{num} -->
       <div id="asn-ranges"></div>
     </article>
 
     <article class="card">
-      <h2>Браузер</h2>
+      <h2 data-i18n="card_browser">Browser</h2>
       <dl id="browser" class="kv"></dl>
-      <details class="raw-ua"><summary>Сырой User-Agent</summary><code id="raw-ua"></code></details>
+      <details class="raw-ua"><summary data-i18n="raw_ua">Raw User-Agent</summary><code id="raw-ua"></code></details>
     </article>
 
     <article class="card">
-      <h2>Проверки в браузере</h2>
-      <p class="hint">Локальные проверки на стороне клиента: сравнение вашего окружения с данными сервера.</p>
+      <h2 data-i18n="card_checks">In-browser checks</h2>
+      <p class="hint" data-i18n="checks_hint">Local checks in your browser: comparing your environment with the server data.</p>
       <ul id="checks" class="checks"></ul>
     </article>
   </section>
 
   <article class="card wide">
-    <h2>Заголовки запроса</h2>
+    <h2 data-i18n="card_headers">Request headers</h2>
     <details>
-      <summary>Показать все заголовки</summary>
+      <summary data-i18n="headers_summary">Show all request headers</summary>
       <table id="headers" class="headers"></table>
     </details>
   </article>
 
   <article class="card wide">
     <h2>API</h2>
-    <pre class="api">curl -s <span class="host-name">ip.example.org</span>/ip            <span class="dim"># только IP, текстом</span>
-curl -s <span class="host-name">ip.example.org</span>/api/v1/info <span class="dim"># полный JSON: IP, гео, ASN, UA, PTR</span>
-curl -s <span class="host-name">ip.example.org</span>/healthz     <span class="dim"># живость и состояние баз</span></pre>
+    <pre class="api">curl -s <span class="host-name">ip.example.org</span>/ip            <span class="dim" data-i18n="api_ip_note"># only the IP, plain text</span>
+curl -s <span class="host-name">ip.example.org</span>/api/v1/info <span class="dim" data-i18n="api_info_note"># full JSON: IP, PTR, geo, ASN, UA</span>
+curl -s <span class="host-name">ip.example.org</span>/healthz     <span class="dim" data-i18n="api_health_note"># liveness and database status</span></pre>
   </article>
 </main>
 
-<footer>
-  Сервис не индексируется поисковыми системами и не ведёт журналы с IP посетителей.
-  Страница не обращается к внешним ресурсам; для PTR и диапазонов AS сервер выполняет
-  DNS- и RIPEstat-запросы (с таймаутами и кэшем). База геолокации: DB-IP Lite (CC BY 4.0).
+<footer data-i18n="footer">
+  The service is not indexed by search engines and keeps no logs of visitor IPs.
+  The page itself makes no external requests; the server performs DNS and RIPEstat
+  lookups (with timeouts and caching) for PTR and AS prefixes. GeoIP database: DB-IP Lite (CC BY 4.0).
 </footer>
 
 <script src="/static/app.js"></script>

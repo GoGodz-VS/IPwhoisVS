@@ -7,9 +7,13 @@
 //
 // Осторожность: это внешний HTTP-запрос на каждый НОВЫЙ ASN, поэтому
 // (1) таймаут 5 секунд, (2) кэш на 24 часа (префиксы меняются медленно),
-// (3) не более 64 ASN в кэше, (4) не более 500 префиксов на ASN в ответе —
-// крупные AS (МТС, DE-CIX-хостеры) анонсируют тысячи сетей, весь список
-// в JSON не нужен,Total сохраняем честно.
+// (3) не более 32 ASN в кэше, (4) не более 10000 префиксов на ASN —
+// крупнейшие AS анонсируют десятки тысяч сетей (у Cloudflare ~6000), полный
+// список нужен странице /asn/{num}; Total сохраняем честно.
+//
+// Порядок префиксов RIPEstat не документирован (сырой порядок данных RIS),
+// поэтому после получения список сортируется детерминированно: сначала IPv4,
+// затем IPv6, внутри семейства — по адресу, при равенстве — по длине маски.
 //
 // Отключается флагом -asn-ranges=false (env IPWHOIS_ASN_RANGES=0).
 package asnrange
@@ -20,6 +24,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/netip"
+	"sort"
 	"sync"
 	"time"
 )
@@ -28,8 +34,8 @@ const (
 	ripestatURL = "https://stat.ripe.net/data/announced-prefixes/data.json?resource=AS%d"
 	timeout     = 5 * time.Second
 	cacheTTL    = 24 * time.Hour
-	maxASNs     = 64
-	maxPrefixes = 500
+	maxASNs     = 32
+	maxPrefixes = 10000
 )
 
 // Result — диапазоны одного ASN для JSON-ответа.
@@ -118,6 +124,7 @@ func (c *Client) ForASN(ctx context.Context, asn uint32) (Result, bool) {
 		}
 		res.Prefixes = append(res.Prefixes, p.Prefix)
 	}
+	sortPrefixes(res.Prefixes)
 	if res.Total == 0 {
 		// Не кэшируем пустой результат надолго: возможно, временный сбой API.
 		return res, true
@@ -151,4 +158,33 @@ func builtinMin(a, b int) int {
 		return a
 	}
 	return b
+}
+
+// sortPrefixes сортирует детерминированно: IPv4 раньше IPv6, внутри
+// семейства — по адресу (числово), при равенстве адресов — по длине маски
+// (меньшая маска = более широкая сеть — раньше). Неразбираемые строки
+// уходят в конец (не должны встречаться, но защита от мусора API).
+func sortPrefixes(p []string) {
+	sort.Slice(p, func(i, j int) bool {
+		pi, erri := netip.ParsePrefix(p[i])
+		pj, errj := netip.ParsePrefix(p[j])
+		switch {
+		case erri != nil && errj != nil:
+			return p[i] < p[j]
+		case erri != nil:
+			return false
+		case errj != nil:
+			return true
+		}
+		pi, pj = pi.Masked(), pj.Masked()
+		fi, fj := pi.Addr().Is4(), pj.Addr().Is4()
+		if fi != fj {
+			return fi // IPv4 (true) раньше IPv6 (false)
+		}
+		ai, aj := pi.Addr(), pj.Addr()
+		if c := ai.Compare(aj); c != 0 {
+			return c < 0
+		}
+		return pi.Bits() < pj.Bits()
+	})
 }

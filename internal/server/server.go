@@ -22,6 +22,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -39,24 +40,32 @@ import (
 // RDNS и ASN включаются не-nil значениями; nil — функция выключена.
 type Config struct {
 	Geo     *geoip.Geo
-	Trusted []*net.IPNet       // CIDR прокси, которым верим X-Forwarded-For
-	Ext     *extapi.Client     // опциональный обогатитель (по умолчанию выключен)
-	RDNS    *rdns.Resolver     // обратный DNS (PTR) — включён по умолчанию
-	ASN     *asnrange.Client   // диапазоны AS через RIPEstat — включён по умолчанию
-	LogIP   bool               // писать IP клиента в журнал (по умолчанию нет — приватность)
+	Trusted []*net.IPNet     // CIDR прокси, которым верим X-Forwarded-For
+	Ext     *extapi.Client   // опциональный обогатитель (по умолчанию выключен)
+	RDNS    *rdns.Resolver   // обратный DNS (PTR) — включён по умолчанию
+	ASN     *asnrange.Client // диапазоны AS через RIPEstat — включён по умолчанию
+	LogIP   bool             // писать IP клиента в журнал (по умолчанию нет — приватность)
 	Web     fs.FS
+
+	// asnTemplate — содержимое web/asn.html, заполняется в New().
+	asnTemplate string
 }
 
 // New собирает полный http.Handler со всеми middleware.
 func New(cfg Config) http.Handler {
 	mux := http.NewServeMux()
 
-	// --- Фронтенд из embed: страница читается один раз на старте ---
+	// --- Фронтенд из embed: страницы читаются один раз на старте ---
 	indexHTML, err := fs.ReadFile(cfg.Web, "web/index.html")
 	if err != nil {
 		// Отсутствие встроенной страницы — ошибка сборки, а не рантайма.
 		panic("server: web/index.html не найден в embed: " + err.Error())
 	}
+	asnHTML, err := fs.ReadFile(cfg.Web, "web/asn.html")
+	if err != nil {
+		panic("server: web/asn.html не найден в embed: " + err.Error())
+	}
+	cfg.asnTemplate = string(asnHTML)
 	staticFS, err := fs.Sub(cfg.Web, "web/static")
 	if err != nil {
 		panic("server: web/static не найден в embed: " + err.Error())
@@ -72,6 +81,7 @@ func New(cfg Config) http.Handler {
 	})
 	mux.HandleFunc("GET /ip", cfg.handleIP)
 	mux.HandleFunc("GET /api/v1/info", cfg.handleInfo)
+	mux.HandleFunc("GET /asn/{asn}", cfg.handleASNPage)
 	mux.HandleFunc("GET /healthz", cfg.handleHealth)
 	mux.HandleFunc("GET /robots.txt", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -99,7 +109,8 @@ type infoResponse struct {
 	IPSource   string              `json:"ip_source"` // откуда взяли: x-forwarded-for / socket / ...
 	IPType     string              `json:"ip_type"`   // IPv4 / IPv6
 	IPClass    string              `json:"ip_class"`  // public / private / cgnat / loopback
-	Ptr        []string            `json:"ptr,omitempty"`      // обратный DNS (PTR), если есть
+	Ptr        []string            `json:"ptr,omitempty"`         // PTR-имена, если есть
+	PtrMissing bool                `json:"ptr_missing,omitempty"` // PTR искали, но записи нет
 	Geo        *geoip.Result       `json:"geo,omitempty"`
 	ASNRange   *asnrange.Result    `json:"asn_ranges,omitempty"` // префиксы, анонсируемые AS
 	UA         ua.Info             `json:"ua"`
@@ -139,7 +150,13 @@ func (c Config) handleInfo(w http.ResponseWriter, r *http.Request) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			resp.Ptr = c.RDNS.Lookup(r.Context(), ip.String())
+			if names := c.RDNS.Lookup(r.Context(), ip.String()); len(names) > 0 {
+				resp.Ptr = names
+			} else {
+				// Явно сообщаем «записи нет» — у многих операторов (мобильные
+				// сети, часть хостеров) PTR для адресов просто не задан.
+				resp.PtrMissing = true
+			}
 		}()
 	}
 	if resp.Geo != nil && resp.Geo.ASN != 0 && c.ASN != nil {
@@ -175,6 +192,60 @@ func (c Config) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"asn_db":  c.Geo.Status(geoip.ASNDB),
 		"time":    time.Now().UTC().Format(time.RFC3339),
 	})
+}
+
+// handleASNPage — страница /asn/{num}: полный, сортируемый список префиксов AS.
+// Данные берутся из того же кэша RIPEstat, что и для /api/v1/info, поэтому
+// страница бесплатна для повторных просмотров. Язык по умолчанию — по стране
+// посетителя (RU → русский, иначе английский), как и на главной; параметр
+// ?lang=ru|en и переключатель в шапке имеют приоритет.
+func (c Config) handleASNPage(w http.ResponseWriter, r *http.Request) {
+	asn, err := strconv.ParseUint(r.PathValue("asn"), 10, 32)
+	if err != nil || asn == 0 {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	res, ok := c.ASN.ForASN(r.Context(), uint32(asn))
+	if !ok {
+		http.Error(w, "ASN data unavailable", http.StatusBadGateway)
+		return
+	}
+
+	// Язык страницы: ?lang= > страна посетителя из GeoIP (локальный mmap,
+	// без внешних запросов) > английский.
+	lang := ""
+	switch r.URL.Query().Get("lang") {
+	case "ru", "en":
+		lang = r.URL.Query().Get("lang")
+	}
+	if lang == "" {
+		if ip, _ := iputil.ClientIP(r, c.Trusted); ip.IsValid() &&
+			ip.IsGlobalUnicast() && !ip.IsPrivate() && !ip.IsLoopback() {
+			if lookup := c.Geo.Lookup(ip); lookup.CountryCode == "RU" {
+				lang = "ru"
+			}
+		}
+	}
+	if lang == "" {
+		lang = "en"
+	}
+
+	payload, err := json.Marshal(map[string]any{
+		"asn":      asn,
+		"total":    res.Total,
+		"prefixes": res.Prefixes,
+		"updated":  res.UpdatedAt,
+		"lang":     lang,
+	})
+	if err != nil {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	// __ASN_DATA__ — единственная подстановка; json.Marshal экранирует HTML-символы.
+	_, _ = w.Write([]byte(strings.ReplaceAll(c.asnTemplate, "__ASN_DATA__", string(payload))))
 }
 
 // --- middleware ---

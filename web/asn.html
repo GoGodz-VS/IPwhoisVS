@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Приватный сервис: полное запрещение индексации на всех уровнях -->
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="BGP prefixes announced by an autonomous system">
+<title>AS prefixes</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="/">IP<span class="dim">·info</span></a>
+  <div class="header-right">
+    <nav class="lang" aria-label="Language">
+      <button type="button" class="lang-btn" data-lang="en">EN</button>
+      <button type="button" class="lang-btn" data-lang="ru">RU</button>
+    </nav>
+    <span class="badge" data-i18n="badge">private · noindex</span>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="label" data-i18n="page_label">Autonomous system</div>
+    <div class="ip-row">
+      <h1 id="asn-title" class="ip">AS…</h1>
+    </div>
+    <div class="chips">
+      <span id="asn-total" class="chip"></span>
+      <span id="asn-updated" class="chip dim"></span>
+    </div>
+  </section>
+
+  <article class="card wide">
+    <h2 data-i18n="table_title">Announced prefixes</h2>
+    <p class="hint" data-i18n="sort_hint">Click a column header to sort; clicking again reverses the order.</p>
+    <table id="tbl" class="headers ranges-table">
+      <thead>
+        <tr>
+          <th data-key="prefix" data-i18n="th_prefix">Prefix</th>
+          <th data-key="type" data-i18n="th_type">Type</th>
+          <th data-key="bits" data-i18n="th_bits">Mask</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <p id="truncated" class="ranges-more" hidden></p>
+  </article>
+</main>
+
+<footer data-i18n="footer">
+  Prefix list: RIPE NCC (RIPEstat open data), cached for 24 hours.
+  The service is private and not indexed by search engines.
+</footer>
+
+<!-- Данные подставляет сервер (Go); тег типа application/json не исполняется — CSP не нарушается -->
+<script type="application/json" id="asn-data">__ASN_DATA__</script>
+<script src="/static/asn.js"></script>
+</body>
+</html>

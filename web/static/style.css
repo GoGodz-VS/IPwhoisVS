@@ -222,3 +222,47 @@ footer {
   .kv dd { text-align: left; }
   .hero { padding: 20px 16px 16px; }
 }
+
+/* --- Переключатель языка EN/RU --- */
+.header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lang {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.lang-btn {
+  background: transparent;
+  border: none;
+  color: var(--dim);
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 12px;
+  cursor: pointer;
+  transition: color .15s, background .15s;
+}
+.lang-btn:hover { color: var(--text); }
+.lang-btn.active { color: var(--bg); background: var(--accent); font-weight: 700; }
+
+/* --- Ссылка «полный список» в карточке сети --- */
+.ranges-more a.ranges-link {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px dashed var(--accent);
+}
+.ranges-more a.ranges-link:hover { border-bottom-style: solid; }
+
+/* --- Таблица префиксов на странице /asn/{num} --- */
+.ranges-table { margin-top: 4px; }
+.ranges-table th {
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  color: var(--accent2);
+}
+.ranges-table th:hover { color: var(--accent); }
+.ranges-table td { padding: 5px 10px; }
+.ranges-table tbody tr:hover { background: #0D131B; }
+
+/* Хост в примерах API (подставляется с реального адреса страницы) */
+.host-name { color: var(--accent); }
