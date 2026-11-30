@@ -1,0 +1,13 @@
+# ipwhois-update.timer — ежемесячный запуск обновления баз (3-е число, ~06:00).
+# Persistent=true: если машина была выключена в назначенное время,
+# таймер сработает при ближайшем старте системы.
+[Unit]
+Description=Ежемесячное обновление баз GeoIP (3-е число месяца)
+
+[Timer]
+OnCalendar=*-*-03 06:00:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

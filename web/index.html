@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Приватный сервис: полное запрещение индексации на всех уровнях -->
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Определение IP-адреса, геолокации и провайдера">
+<title>Мой IP — адрес и геолокация</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">IP<span class="dim">·инфо</span></div>
+  <span class="badge" title="Сервис не индексируется и не собирает статистику">приватно · noindex</span>
+</header>
+
+<main>
+  <!-- Главный блок: IP крупно -->
+  <section class="hero">
+    <div class="label">Ваш IP-адрес (как его видит сервер)</div>
+    <div class="ip-row">
+      <h1 id="ip" class="ip" aria-live="polite">…</h1>
+      <button id="copy" class="btn" type="button">Копировать</button>
+    </div>
+    <div class="chips">
+      <span id="ip-type" class="chip"></span>
+      <span id="ip-class" class="chip"></span>
+      <span id="ip-source" class="chip dim" title="Откуда сервер взял адрес"></span>
+      <span id="time" class="chip dim"></span>
+    </div>
+    <!-- Обратное DNS-имя (PTR): вторичная информация, приглушённым цветом -->
+    <div id="ptr" class="ptr" hidden></div>
+  </section>
+
+  <section class="grid">
+    <article class="card">
+      <h2>Геолокация</h2>
+      <dl id="geo" class="kv"></dl>
+    </article>
+
+    <article class="card">
+      <h2>Сеть и провайдер</h2>
+      <dl id="net" class="kv"></dl>
+      <!-- Диапазоны AS: контейнер заполняет app.js (сворачивается, если сетей > 5) -->
+      <div id="asn-ranges"></div>
+    </article>
+
+    <article class="card">
+      <h2>Браузер</h2>
+      <dl id="browser" class="kv"></dl>
+      <details class="raw-ua"><summary>Сырой User-Agent</summary><code id="raw-ua"></code></details>
+    </article>
+
+    <article class="card">
+      <h2>Проверки в браузере</h2>
+      <p class="hint">Локальные проверки на стороне клиента: сравнение вашего окружения с данными сервера.</p>
+      <ul id="checks" class="checks"></ul>
+    </article>
+  </section>
+
+  <article class="card wide">
+    <h2>Заголовки запроса</h2>
+    <details>
+      <summary>Показать все заголовки</summary>
+      <table id="headers" class="headers"></table>
+    </details>
+  </article>
+
+  <article class="card wide">
+    <h2>API</h2>
+    <pre class="api">curl -s <span class="host-name">ip.example.org</span>/ip            <span class="dim"># только IP, текстом</span>
+curl -s <span class="host-name">ip.example.org</span>/api/v1/info <span class="dim"># полный JSON: IP, гео, ASN, UA, PTR</span>
+curl -s <span class="host-name">ip.example.org</span>/healthz     <span class="dim"># живость и состояние баз</span></pre>
+  </article>
+</main>
+
+<footer>
+  Сервис не индексируется поисковыми системами и не ведёт журналы с IP посетителей.
+  Страница не обращается к внешним ресурсам; для PTR и диапазонов AS сервер выполняет
+  DNS- и RIPEstat-запросы (с таймаутами и кэшем). База геолокации: DB-IP Lite (CC BY 4.0).
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

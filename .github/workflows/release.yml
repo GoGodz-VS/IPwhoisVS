@@ -1,0 +1,72 @@
+name: release
+
+# Сборка статических бинарников linux/amd64 и linux/arm64 на каждый тег v*.
+# Артефакты публикуются в GitHub Releases, install.sh скачивает их оттуда.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write # создание релиза и загрузка артефактов
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          go build -trimpath -ldflags "-s -w" \
+            -o ipwhois-${{ matrix.goos }}-${{ matrix.goarch }} .
+
+      - name: Pack (binary + deploy files)
+        run: |
+          mkdir -p pkg/deploy
+          cp ipwhois-${{ matrix.goos }}-${{ matrix.goarch }} pkg/ipwhois
+          cp deploy/ipwhois.service deploy/ipwhois-update.service \
+             deploy/ipwhois-update.timer deploy/update-geoip.sh pkg/deploy/
+          tar -czf ipwhois-${{ matrix.goos }}-${{ matrix.goarch }}.tar.gz -C pkg .
+          sha256sum ipwhois-${{ matrix.goos }}-${{ matrix.goarch }}.tar.gz > checksums.txt
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipwhois-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: |
+            ipwhois-${{ matrix.goos }}-${{ matrix.goarch }}.tar.gz
+            checksums.txt
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: dist
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.tar.gz
+            dist/checksums.txt
+          generate_release_notes: true

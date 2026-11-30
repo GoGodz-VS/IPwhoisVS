@@ -1,0 +1,57 @@
+# ipwhois — сервис определения IP и геолокации.
+# Установка: скопировать в /etc/systemd/system/ipwhois.service, затем
+#   systemctl daemon-reload && systemctl enable --now ipwhois
+#
+# Память: GOMEMLIMIT ограничивает кучу Go (сборщик начнёт агрессивнее чистить),
+# MemoryMax — жёсткий потолок cgroup (OOM вместо падения всего сервера).
+# Реальное потребление: ~7–30 МБ RSS (базы .mmdb работают через mmap и в RSS
+# попадают только прочитанные страницы).
+#
+# Внешние запросы сервера (все с таймаутами и кэшем, отключаются флагами):
+#   PTR (обратный DNS)   — системный резолвер,   выкл: ExecStart + -rdns=false
+#   Диапазоны AS         — stat.ripe.net,        выкл: ExecStart + -asn-ranges=false
+#   Сторонний обогатитель — выкл по умолчанию;   вкл: Environment=IPWHOIS_EXTERNAL_URL=...
+# Полностью оффлайн-режим: добавить оба флага и не задавать IPWHOIS_EXTERNAL_URL.
+
+[Unit]
+Description=ipwhois — IP/GeoIP info service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+# Слушаем только loopback: наружу отдаёт Caddy через reverse_proxy.
+ExecStart=/opt/ipwhois/ipwhois -addr 127.0.0.1:8077 -data /opt/ipwhois/data
+Restart=on-failure
+RestartSec=3s
+
+# --- Лимиты памяти (VPS: 967 МБ, соседям должно хватать) ---
+Environment=GOMEMLIMIT=40MiB
+MemoryHigh=48M
+MemoryMax=64M
+
+# --- Безопасность: сервис не должен уметь ничего лишнего ---
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=022
+
+[Install]
+WantedBy=multi-user.target

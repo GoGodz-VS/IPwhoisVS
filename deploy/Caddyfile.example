@@ -1,0 +1,27 @@
+# Пример блока для Caddy (реверс-прокси перед ipwhois).
+# Скопируйте и замените ip.example.org на свой домен. Caddy сам получит
+# TLS-сертификат Let's Encrypt и сам добавит X-Forwarded-For с реальным
+# адресом клиента — бэкенду больше ничего не нужно.
+#
+# Индексация закрыта самим бэкендом (X-Robots-Tag: noindex на каждый ответ
+# + robots.txt), в Caddy для этого ничего настраивать не надо.
+ip.example.org {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8077 {
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+# Эквивалент для nginx (TLS-сертификат настраивается отдельно, например certbot):
+#
+# server {
+# 	listen 443 ssl;
+# 	server_name ip.example.org;
+#
+# 	location / {
+# 		proxy_pass http://127.0.0.1:8077;
+# 		proxy_set_header X-Real-IP $remote_addr;
+# 		proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+# 		proxy_set_header X-Forwarded-Proto $scheme;
+# 	}
+# }

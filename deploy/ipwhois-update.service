@@ -1,0 +1,13 @@
+# ipwhois-update.service — разовое обновление баз DB-IP Lite.
+# Запускается таймером ipwhois-update.timer. Файлы:
+#   /opt/ipwhois/update-geoip.sh — сам скрипт (chmod +x)
+[Unit]
+Description=Обновление баз DB-IP Lite для ipwhois
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/ipwhois/update-geoip.sh
+# Обновление баз — лёгкая работа, но скачанный файл ~60 МБ: скромный потолок.
+MemoryMax=128M
