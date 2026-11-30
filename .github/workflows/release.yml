@@ -27,13 +27,20 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # Тесты на каждый релиз: не собираем то, что не проходит проверки.
+      - name: Vet and test
+        run: |
+          go vet ./...
+          go test ./...
+
       - name: Build
         env:
           CGO_ENABLED: "0"
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
         run: |
-          go build -trimpath -ldflags "-s -w" \
+          go build -trimpath \
+            -ldflags "-s -w -X main.version=${{ github.ref_name }}" \
             -o ipwhois-${{ matrix.goos }}-${{ matrix.goarch }} .
 
       - name: Pack (binary + deploy files)

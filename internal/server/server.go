@@ -46,6 +46,7 @@ type Config struct {
 	ASN     *asnrange.Client // диапазоны AS через RIPEstat — включён по умолчанию
 	LogIP   bool             // писать IP клиента в журнал (по умолчанию нет — приватность)
 	Web     fs.FS
+	Version string // версия сборки: видна в /healthz (подставляется ldflags)
 
 	// asnTemplate — содержимое web/asn.html, заполняется в New().
 	asnTemplate string
@@ -188,6 +189,7 @@ func (c Config) handleHealth(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(map[string]string{
 		"status":  "ok",
+		"version": c.Version,
 		"city_db": c.Geo.Status(geoip.CityDB),
 		"asn_db":  c.Geo.Status(geoip.ASNDB),
 		"time":    time.Now().UTC().Format(time.RFC3339),

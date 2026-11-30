@@ -35,6 +35,14 @@ import (
 //go:embed web
 var webFS embed.FS
 
+// version — версия сборки. Подставляется при компиляции:
+//
+//	go build -ldflags "-X main.version=v1.2.0"
+//
+// Локальные сборки без ldflags показывают "dev". Видна в `-version`,
+// журнале старта и ответе /healthz.
+var version = "dev"
+
 const (
 	defaultAddr = "127.0.0.1:8077"
 	defaultData = "data"
@@ -59,7 +67,13 @@ func main() {
 		"обратный DNS (PTR) для IP клиента (таймаут 2с, кэш 10 мин)")
 	asnRangesOn := flag.Bool("asn-ranges", envBool("IPWHOIS_ASN_RANGES", true),
 		"диапазоны AS через RIPEstat (таймаут 5с, кэш 24ч)")
+	showVersion := flag.Bool("version", false, "показать версию и выйти")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Println("ipwhois", version)
+		return
+	}
 
 	// --- Журнал: stdout уходит в journald (systemd) ---
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, nil)))
@@ -108,6 +122,7 @@ func main() {
 			ASN:     asnClient,
 			LogIP:   *logIP,
 			Web:     webFS,
+			Version: version,
 		}),
 		// Жёсткие таймауты: сервис отдаёт только GET-ответы, тел запросов не читает.
 		ReadHeaderTimeout: 10 * time.Second, // защита от slowloris
@@ -118,7 +133,7 @@ func main() {
 	}
 
 	go func() {
-		slog.Info("старт", "addr", *addr, "data", *dataDir,
+		slog.Info("старт", "version", version, "addr", *addr, "data", *dataDir,
 			"city", g.Status(geoip.CityDB), "asn", g.Status(geoip.ASNDB),
 			"external_api", ext.Describe())
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {

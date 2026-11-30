@@ -7,6 +7,8 @@ reverse DNS. One static Go binary with zero runtime dependencies: the frontend
 is embedded into the binary, GeoIP databases are local `.mmdb` files. No
 frameworks, no PHP, no Node, no containers — fits even a tiny VPS.
 
+![ipwhois web interface](docs/screenshot.png)
+
 ## Features
 
 - **Client IP** — correct extraction of the real address from `X-Forwarded-For`
