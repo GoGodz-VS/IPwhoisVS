@@ -9,6 +9,11 @@ frameworks, no PHP, no Node, no containers — fits even a tiny VPS.
 
 ![ipwhois web interface](docs/screenshot.png)
 
+## Sponsor
+
+Development of this service is supported by [DarkyVS](https://darkyvs.me).
+
+
 ## Features
 
 - **Client IP** — correct extraction of the real address from `X-Forwarded-For`
