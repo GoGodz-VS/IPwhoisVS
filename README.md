@@ -18,7 +18,8 @@ Development of this service is supported by [DarkyVS](https://darkyvs.me).
 
 - **Client IP** — correct extraction of the real address from `X-Forwarded-For`
   behind a reverse proxy (rightmost non-trusted entry — client spoofing is
-  ignored), IPv4 and IPv6, classification (public/private/CGNAT)
+  ignored), IPv4 and IPv6, classification (public/private/CGNAT), detection
+  of the visitor's own proxy/VPN chain (`ip_behind_proxy` in the API)
 - **Geolocation** from a local DB-IP Lite `.mmdb` database (country, region,
   city, coordinates, accuracy radius) — no external API calls in the request path
 - **ASN** — autonomous system number and organization (ISP) name
@@ -80,13 +81,19 @@ Caddy — all you need:
 ip.example.org {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:8077 {
+		trusted_proxies 0.0.0.0/0 ::/0
 		header_up X-Real-IP {remote_host}
 	}
 }
 ```
 
-Caddy adds `X-Forwarded-For` automatically. For nginx — see the commented
-example in `deploy/Caddyfile.example`.
+`trusted_proxies` makes Caddy **append** the client address to
+`X-Forwarded-For` instead of replacing the whole chain — without it the
+service cannot tell whether the visitor is behind their own proxy/VPN
+(the `ip_behind_proxy` badge would always report a direct connection).
+Client-supplied entries are still ignored by the service itself: it takes
+the rightmost non-trusted address. nginx users get the same behavior
+out of the box (`proxy_add_x_forwarded_for` appends).
 
 ## Configuration (flags = environment variables)
 
