@@ -25,7 +25,7 @@ const (
 	posTTL   = 10 * time.Minute
 	negTTL   = 5 * time.Minute
 	timeout  = 2 * time.Second
-	maxNames = 4        // берём первую PTR-запись, больше не нужно
+	maxNames = 4 // берём первую PTR-запись, больше не нужно
 	maxKeys  = 256
 )
 

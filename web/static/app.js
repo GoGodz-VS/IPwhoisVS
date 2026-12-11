@@ -26,6 +26,7 @@ const I18N = {
     card_browser: 'Browser', card_checks: 'In-browser checks',
     card_headers: 'Request headers',
     headers_summary: 'Show all request headers',
+    hdr_hint: 'Via and X-Forwarded-* are added by our reverse proxy to every request — this is normal, your browser does not send them',
     raw_ua: 'Raw User-Agent',
     checks_hint: 'Local checks in your browser: comparing your environment with the server data.',
     // подписи «ключ–значение»
@@ -38,7 +39,8 @@ const I18N = {
     // классы адресов и источники
     cls_public: 'public', cls_private: 'private (NAT)', cls_loopback: 'loopback',
     cls_cgnat: 'carrier CGNAT', cls_reserved: 'reserved',
-    src_xff: 'from X-Forwarded-For (behind a proxy)', src_xreal: 'from X-Real-IP',
+    src_xff: 'behind a proxy/VPN (from X-Forwarded-For)',
+    src_xff_direct: 'direct connection (no proxy/VPN)', src_xreal: 'from X-Real-IP',
     src_socket: 'from the TCP connection',
     dev_desktop: 'desktop', dev_mobile: 'mobile', dev_tablet: 'tablet', dev_bot: 'bot/crawler',
     // проверки
@@ -83,6 +85,7 @@ const I18N = {
     card_browser: 'Браузер', card_checks: 'Проверки в браузере',
     card_headers: 'Заголовки запроса',
     headers_summary: 'Показать все заголовки',
+    hdr_hint: 'Via и X-Forwarded-* добавляет наш реверс-прокси к каждому запросу — это нормально, браузер их не отправляет',
     raw_ua: 'Сырой User-Agent',
     checks_hint: 'Локальные проверки на стороне клиента: сравнение вашего окружения с данными сервера.',
     l_country: 'Страна', l_region: 'Регион', l_city: 'Город', l_postal: 'Индекс',
@@ -93,7 +96,8 @@ const I18N = {
     l_unknown: 'Неизвестно',
     cls_public: 'публичный', cls_private: 'приватный (NAT)', cls_loopback: 'loopback',
     cls_cgnat: 'CGNAT оператора', cls_reserved: 'зарезервированный',
-    src_xff: 'из X-Forwarded-For (за прокси)', src_xreal: 'из X-Real-IP',
+    src_xff: 'за прокси/VPN (из X-Forwarded-For)',
+    src_xff_direct: 'прямое подключение (без прокси/VPN)', src_xreal: 'из X-Real-IP',
     src_socket: 'из TCP-соединения',
     dev_desktop: 'настольный', dev_mobile: 'мобильный', dev_tablet: 'планшет', dev_bot: 'робот/краулер',
     tz_none: 'Браузер не сообщил часовой пояс',
@@ -191,8 +195,9 @@ function renderHero(d) {
   $('ip').textContent = d.ip;
   $('ip-type').textContent = d.ip_type;
   $('ip-class').textContent = t('cls_' + d.ip_class) || d.ip_class;
-  $('ip-source').textContent = t(d.ip_source === 'x-forwarded-for' ? 'src_xff'
-    : d.ip_source === 'x-real-ip' ? 'src_xreal' : 'src_socket');
+  $('ip-source').textContent =
+    d.ip_source === 'x-forwarded-for' ? t(d.ip_behind_proxy ? 'src_xff' : 'src_xff_direct')
+      : d.ip_source === 'x-real-ip' ? t('src_xreal') : t('src_socket');
   if (d.server_time) {
     $('time').textContent = t('data_fetched') + ' ' +
       new Date(d.server_time).toLocaleTimeString(LANG === 'ru' ? 'ru-RU' : 'en-US');
@@ -300,12 +305,16 @@ function renderBrowser(d) {
   $('raw-ua').textContent = d.ua.raw || '(empty)';
 }
 
+// Заголовки, которые реверс-прокси добавляет к каждому запросу сам —
+// подсвечиваем, чтобы не путать их с заголовками браузера посетителя.
+const PROXY_HEADERS = new Set(['via', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip']);
+
 function renderHeaders(d) {
   const table = $('headers');
   table.replaceChildren();
   const keys = Object.keys(d.headers || {}).sort();
   for (const k of keys) {
-    const tr = el('tr');
+    const tr = el('tr', PROXY_HEADERS.has(k.toLowerCase()) ? 'proxied' : null);
     tr.append(el('th', null, k));
     tr.append(el('td', null, d.headers[k].join(', ')));
     table.append(tr);

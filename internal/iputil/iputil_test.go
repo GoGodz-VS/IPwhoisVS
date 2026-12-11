@@ -48,11 +48,12 @@ func req(remote, xff string) *http.Request {
 
 func TestClientIP(t *testing.T) {
 	cases := []struct {
-		name    string
-		remote  string
-		xff     string
-		want    string
-		wantSrc Source
+		name       string
+		remote     string
+		xff        string
+		want       string
+		wantSrc    Source
+		wantBehind bool
 	}{
 		{
 			name:    "прямое соединение без прокси: XFF не верим",
@@ -62,18 +63,34 @@ func TestClientIP(t *testing.T) {
 			wantSrc: SourceSocket,
 		},
 		{
-			name:    "за Caddy: единственный XFF — реальный клиент",
+			name:    "за Caddy: единственный XFF — реальный клиент, прямое подключение",
 			remote:  "127.0.0.1:55555",
 			xff:     "198.51.100.7",
 			want:    "198.51.100.7",
 			wantSrc: SourceXFF,
 		},
 		{
-			name:    "подделка слева: берём крайний правый",
+			name:    "за Caddy: одна запись после доверенных — тоже прямое подключение",
 			remote:  "127.0.0.1:55555",
-			xff:     "1.2.3.4, 198.51.100.7",
+			xff:     "127.0.0.1, 198.51.100.7",
 			want:    "198.51.100.7",
 			wantSrc: SourceXFF,
+		},
+		{
+			name:       "клиент за своим VPN: две недоверенные записи",
+			remote:     "127.0.0.1:55555",
+			xff:        "198.51.100.7, 203.0.113.99",
+			want:       "203.0.113.99",
+			wantSrc:    SourceXFF,
+			wantBehind: true,
+		},
+		{
+			name:       "подделка слева: берём крайний правый, цепочка = за прокси",
+			remote:     "127.0.0.1:55555",
+			xff:        "1.2.3.4, 198.51.100.7",
+			want:       "198.51.100.7",
+			wantSrc:    SourceXFF,
+			wantBehind: true,
 		},
 		{
 			name:    "мусор в XFF: игнорируем битые части",
@@ -111,12 +128,15 @@ func TestClientIP(t *testing.T) {
 			if tc.wantSrc == SourceXReal {
 				r.Header.Set("X-Real-IP", "9.9.9.9")
 			}
-			got, src := ClientIP(r, trustedLoopback)
+			got, src, behind := ClientIP(r, trustedLoopback)
 			if got.String() != tc.want {
 				t.Fatalf("ClientIP = %s, want %s", got, tc.want)
 			}
 			if src != tc.wantSrc {
 				t.Fatalf("source = %s, want %s", src, tc.wantSrc)
+			}
+			if behind != tc.wantBehind {
+				t.Fatalf("behind = %v, want %v", behind, tc.wantBehind)
 			}
 		})
 	}
@@ -126,12 +146,15 @@ func TestClientIP(t *testing.T) {
 func TestClientIPTrustedChain(t *testing.T) {
 	trusted := mustParseCIDRs("127.0.0.0/8,::1/128,10.0.0.0/8")
 	r := req("127.0.0.1:55555", "10.0.0.9, 198.51.100.7")
-	got, src := ClientIP(r, trusted)
+	got, src, behind := ClientIP(r, trusted)
 	if got.String() != "198.51.100.7" {
 		t.Fatalf("ClientIP = %s, want 198.51.100.7 (доверенный 10.0.0.9 должен пропускаться)", got)
 	}
 	if src != SourceXFF {
 		t.Fatalf("source = %s, want x-forwarded-for", src)
+	}
+	if behind {
+		t.Fatalf("behind = true, want false: слева только доверенный прокси")
 	}
 }
 

@@ -42,7 +42,7 @@ type Client struct {
 }
 
 type cacheEntry struct {
-	body  json.RawMessage
+	body    json.RawMessage
 	expires time.Time
 }
 

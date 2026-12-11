@@ -41,9 +41,9 @@ const (
 // Result — диапазоны одного ASN для JSON-ответа.
 type Result struct {
 	ASN       uint32   `json:"asn"`
-	Total     int      `json:"total"`              // всего префиксов анонсирует AS
-	Prefixes  []string `json:"prefixes"`           // до 500 штук (обрезано, см. Total)
-	UpdatedAt string   `json:"updated_at"`         // когда забрали из RIPEstat
+	Total     int      `json:"total"`      // всего префиксов анонсирует AS
+	Prefixes  []string `json:"prefixes"`   // до 500 штук (обрезано, см. Total)
+	UpdatedAt string   `json:"updated_at"` // когда забрали из RIPEstat
 }
 
 type Client struct {
@@ -60,7 +60,7 @@ type cacheEntry struct {
 // New создаёт клиент. Всегда валиден; отключение — nil в Config.
 func New() *Client {
 	return &Client{
-		hc: &http.Client{Timeout: timeout},
+		hc:    &http.Client{Timeout: timeout},
 		cache: make(map[uint32]cacheEntry),
 	}
 }

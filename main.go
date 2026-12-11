@@ -113,7 +113,7 @@ func main() {
 
 	// --- HTTP-сервер ---
 	srv := &http.Server{
-		Addr:    *addr,
+		Addr: *addr,
 		Handler: server.New(server.Config{
 			Geo:     g,
 			Trusted: trusted,

@@ -210,6 +210,9 @@ details[open] summary { margin-bottom: 10px; }
 }
 .headers th { color: var(--dim); font-weight: 500; white-space: nowrap; }
 .headers td { font-family: var(--mono); word-break: break-all; }
+/* Заголовки, добавленные реверс-прокси (не браузером посетителя) — приглушаем */
+.headers tr.proxied th { color: #5A6678; }
+.headers tr.proxied td { color: var(--dim); }
 
 footer {
   margin-top: 24px;

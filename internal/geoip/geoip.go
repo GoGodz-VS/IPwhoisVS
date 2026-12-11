@@ -56,18 +56,18 @@ type fileInfo struct {
 type Result struct {
 	Found          bool    `json:"found"`
 	CountryCode    string  `json:"country_code,omitempty"`
-	Country        string  `json:"country,omitempty"`         // локализованное название (ru → en)
-	CountryFlag    string  `json:"country_flag,omitempty"`    // флаг-эмодзи из кода страны
+	Country        string  `json:"country,omitempty"`      // локализованное название (ru → en)
+	CountryFlag    string  `json:"country_flag,omitempty"` // флаг-эмодзи из кода страны
 	Continent      string  `json:"continent,omitempty"`
-	Region         string  `json:"region,omitempty"`          // субъект/штат/земля
+	Region         string  `json:"region,omitempty"` // субъект/штат/земля
 	City           string  `json:"city,omitempty"`
 	Postal         string  `json:"postal,omitempty"`
 	Latitude       float64 `json:"latitude,omitempty"`
 	Longitude      float64 `json:"longitude,omitempty"`
 	Timezone       string  `json:"timezone,omitempty"`
-	AccuracyRadius int     `json:"accuracy_km,omitempty"`     // радиус точности в км — честно показываем
-	ASN            uint32  `json:"asn,omitempty"`             // номер автономной системы
-	ASNOrg         string  `json:"asn_org,omitempty"`         // название организации/провайдера
+	AccuracyRadius int     `json:"accuracy_km,omitempty"` // радиус точности в км — честно показываем
+	ASN            uint32  `json:"asn,omitempty"`         // номер автономной системы
+	ASNOrg         string  `json:"asn_org,omitempty"`     // название организации/провайдера
 }
 
 // --- структуры для декодирования записей .mmdb (схема MaxMind/DB-IP) ---
@@ -89,7 +89,7 @@ type mmdbCityRecord struct {
 		ISOCode string `maxminddb:"iso_code"`
 		mmdbNames
 	} `maxminddb:"subdivisions"`
-	City mmdbNames `maxminddb:"city"`
+	City   mmdbNames `maxminddb:"city"`
 	Postal struct {
 		Code string `maxminddb:"code"`
 	} `maxminddb:"postal"`

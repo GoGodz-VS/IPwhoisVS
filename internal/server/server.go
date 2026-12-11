@@ -98,7 +98,7 @@ func New(cfg Config) http.Handler {
 
 // handleIP — голый IP текстом: `curl <host>/ip`.
 func (c Config) handleIP(w http.ResponseWriter, r *http.Request) {
-	ip, _ := iputil.ClientIP(r, c.Trusted)
+	ip, _, _ := iputil.ClientIP(r, c.Trusted)
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write([]byte(ip.String() + "\n"))
@@ -107,9 +107,10 @@ func (c Config) handleIP(w http.ResponseWriter, r *http.Request) {
 // infoResponse — структура JSON-ответа /api/v1/info.
 type infoResponse struct {
 	IP         string              `json:"ip"`
-	IPSource   string              `json:"ip_source"` // откуда взяли: x-forwarded-for / socket / ...
-	IPType     string              `json:"ip_type"`   // IPv4 / IPv6
-	IPClass    string              `json:"ip_class"`  // public / private / cgnat / loopback
+	IPSource   string              `json:"ip_source"`             // откуда взяли: x-forwarded-for / socket / ...
+	IPBehind   bool                `json:"ip_behind_proxy"`       // клиент сам за прокси/VPN: в XFF 2+ недоверенных записи
+	IPType     string              `json:"ip_type"`               // IPv4 / IPv6
+	IPClass    string              `json:"ip_class"`              // public / private / cgnat / loopback
 	Ptr        []string            `json:"ptr,omitempty"`         // PTR-имена, если есть
 	PtrMissing bool                `json:"ptr_missing,omitempty"` // PTR искали, но записи нет
 	Geo        *geoip.Result       `json:"geo,omitempty"`
@@ -117,17 +118,18 @@ type infoResponse struct {
 	UA         ua.Info             `json:"ua"`
 	Lang       string              `json:"lang,omitempty"` // первая локаль Accept-Language
 	Headers    map[string][]string `json:"headers"`
-	ServerTime string              `json:"server_time"` // RFC3339, UTC
+	ServerTime string              `json:"server_time"`        // RFC3339, UTC
 	External   json.RawMessage     `json:"external,omitempty"` // опциональный ответ стороннего API
 }
 
 // handleInfo — полный отчёт одним JSON-документом.
 func (c Config) handleInfo(w http.ResponseWriter, r *http.Request) {
-	ip, src := iputil.ClientIP(r, c.Trusted)
+	ip, src, behind := iputil.ClientIP(r, c.Trusted)
 
 	resp := infoResponse{
 		IP:         ip.String(),
 		IPSource:   string(src),
+		IPBehind:   behind,
 		IPType:     iputil.Version(ip),
 		IPClass:    iputil.Classify(ip),
 		UA:         ua.Parse(r.UserAgent()),
@@ -221,7 +223,7 @@ func (c Config) handleASNPage(w http.ResponseWriter, r *http.Request) {
 		lang = r.URL.Query().Get("lang")
 	}
 	if lang == "" {
-		if ip, _ := iputil.ClientIP(r, c.Trusted); ip.IsValid() &&
+		if ip, _, _ := iputil.ClientIP(r, c.Trusted); ip.IsValid() &&
 			ip.IsGlobalUnicast() && !ip.IsPrivate() && !ip.IsLoopback() {
 			if lookup := c.Geo.Lookup(ip); lookup.CountryCode == "RU" {
 				lang = "ru"
@@ -282,7 +284,7 @@ func logMiddleware(cfg Config, next http.Handler) http.Handler {
 			"dur_ms", float64(time.Since(start).Microseconds()) / 1000,
 		}
 		if cfg.LogIP {
-			ip, _ := iputil.ClientIP(r, cfg.Trusted)
+			ip, _, _ := iputil.ClientIP(r, cfg.Trusted)
 			attrs = append(attrs, "ip", ip.String())
 		}
 		slog.Info("http", attrs...)
